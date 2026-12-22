@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tarjeta de Fidelidad - Tacos Los Primos</title>
+  <style>
+    @import url('https://googleapis.com');
+    :root { --cyan:#00f2fe; --purple:#8a2be2; --pink:#ff007f; --muted:#94a3b8; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:'Plus Jakarta Sans',system-ui,sans-serif; }
+    body { background:#090b10; color:#fff; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; overflow-x:hidden; }
+    .luz { position:fixed; width:300px; height:300px; border-radius:50%; filter:blur(90px); opacity:.55; pointer-events:none; }
+    .l1 { background:var(--purple); top:15%; left:15%; }
+    .l2 { background:var(--cyan); bottom:15%; right:15%; }
+    .card { position:relative; width:100%; max-width:380px; background:rgba(20,24,36,.55); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid rgba(255,255,255,.14); border-radius:26px; padding:26px; box-shadow:0 25px 50px -12px rgba(0,0,0,.7); }
+    .header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; }
+    .brand { font-size:1.4rem; font-weight:800; color:var(--cyan); }
+    .muted { font-size:.85rem; color:var(--muted); }
+    .badge { border:1px solid var(--cyan); color:var(--cyan); font-size:.75rem; font-weight:700; padding:5px 10px; border-radius:99px; }
+    .box { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:12px 16px; margin-bottom:20px; }
+    .nombre { font-weight:700; }
+    .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:20px; }
+    .stamp { aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; color:rgba(255,255,255,.3); border:1.5px dashed rgba(255,255,255,.2); }
+    .stamp.premio { border-color:rgba(255,0,127,.5); }
+    .stamp.active { border:1.5px solid var(--cyan); color:#fff; background:rgba(0,242,254,.2); box-shadow:0 0 15px rgba(0,242,254,.5); }
+    .stamp.premio.active { border-color:var(--pink); background:rgba(255,0,127,.3); box-shadow:0 0 18px rgba(255,0,127,.65); }
+    .progreso { display:flex; justify-content:space-between; gap:10px; font-size:.82rem; font-weight:600; margin-bottom:8px; }
+    .barra { height:8px; background:rgba(255,255,255,.08); border-radius:99px; overflow:hidden; margin-bottom:20px; }
+    #progressBar { height:100%; width:0; background:linear-gradient(90deg,var(--cyan),var(--purple),var(--pink)); transition:width .4s; }
+    .qr { text-align:center; }
+    #qrcode { background:#fff; color:#000; padding:10px; border-radius:12px; width:160px; min-height:160px; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; }
+    .estado { font-size:.82rem; font-weight:600; color:var(--cyan); margin-top:10px; min-height:18px; }
+    #btnWallet { display:block; margin-top:12px; padding:14px; border-radius:99px; background:#000; border:1px solid #555; color:#fff; font-weight:700; text-align:center; text-decoration:none; }
+    #btnWallet[hidden], #premios[hidden], #qrcode[hidden] { display:none; }
+    #premios { margin-bottom:16px; }
+    #premios button { display:block; width:100%; margin-top:10px; padding:14px; border-radius:14px; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.05); color:#fff; font-size:.95rem; font-weight:700; cursor:pointer; transition:all .2s; }
+    #premios button[aria-pressed="true"] { border-color:var(--pink); background:rgba(255,0,127,.3); box-shadow:0 0 18px rgba(255,0,127,.65); }
+  </style>
+</head>
+<body>
+  <div class="luz l1"></div>
+  <div class="luz l2"></div>
+
+  <div class="card">
+    <div class="header">
+      <div>
+        <div class="brand">TACOS LOS PRIMOS</div>
+        <div class="muted">TARJETA DE FIDELIDAD</div>
+      </div>
+      <span class="badge">TARJETA</span>
+    </div>
+
+    <div class="box">
+      <div class="nombre" id="clientName">Cargando...</div>
+      <div class="muted" id="clientPhone">---</div>
+    </div>
+
+    <div class="grid" id="stampsGrid"></div>
+
+    <div class="progreso">
+      <span id="progressText">Cargando progreso...</span>
+      <span id="progressCount">0 / 10</span>
+    </div>
+    <div class="barra"><div id="progressBar"></div></div>
+
+    <div class="qr">
+      <div id="premios" hidden>
+        <p class="nombre">Elige tu premio (solo uno)</p>
+        <button type="button" data-premio="1">Tacos dorados</button>
+        <button type="button" data-premio="2">2 tacos de longaniza o campechanos</button>
+        <button type="button" data-premio="3">Flautas de queso</button>
+      </div>
+      <div id="qrcode"></div>
+      <div class="muted" id="qrInstruccion">Muestra este QR en caja para sumar tu sello</div>
+      <div class="estado" id="estadoTexto"></div>
+      <a id="btnWallet" href="#" hidden>Agregar a Google Wallet</a>
+
+      <details style="margin-top:16px; text-align:left; font-size:.8rem; line-height:1.5; color:#94a3b8;">
+        <summary style="cursor:pointer; color:#00f2fe; font-weight:700; text-align:center;">1 sello por compra de $150 o más. Ver términos y condiciones</summary>
+        <ol style="margin:12px 0 0 18px;">
+          <li>Recibes 1 sello por cada compra de $150 MXN o más.</li>
+          <li>Máximo 1 sello por compra; los montos de varias compras no se suman.</li>
+          <li>Al juntar 10 sellos, puedes canjear un solo premio en tu siguiente visita: tacos dorados, 2 tacos de longaniza o campechanos, o flautas de queso.</li>
+          <li>Muestra tu QR al momento de pagar. No se agregan sellos de compras anteriores.</li>
+          <li>La tarjeta es personal. Los sellos y el premio no se transfieren ni se cambian por dinero.</li>
+          <li>Después de canjear el premio, la tarjeta vuelve a 0.</li>
+          <li>El programa y tus sellos no tienen fecha de vencimiento. Los cambios o la cancelación se avisarán con anticipación y se respetarán los premios ya ganados.</li>
+          <li>Tus datos se usan para el programa de fidelidad, conforme a nuestro aviso de privacidad.</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+
+    <script type="module">
+    const qrScript = document.createElement("script");
+    const dominio = "cdnjs" + ".cloudflare" + ".com";
+    qrScript.src = ["https:/", dominio, "ajax", "libs", "qrcodejs", "1.0.0", "qrcode.min.js"].join("/");
+    document.head.appendChild(qrScript);
+
+
+
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    const SUPABASE_URL = "https://nlrlikdpaswhgpmrbxmg.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_NUjv0emsnigEle-QD4EzXA_Hq5Lk91r";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const WALLET_URL = "";
+    const TOTAL = 10;
+    const telefono = new URLSearchParams(location.search).get("tel");
+    const cliente = { nombre: "Usuario", sellos: 0 };
+    const $ = (id) => document.getElementById(id);
+    let elegido = "";
+    let qr = null;
+
+    if (WALLET_URL && /Android/i.test(navigator.userAgent)) {
+      $("btnWallet").href = WALLET_URL;
+      $("btnWallet").hidden = false;
+    }
+
+    function dibujarQR() {
+      if (!telefono) return;
+      const faltaElegir = cliente.sellos >= TOTAL && !elegido;
+      $("qrcode").hidden = faltaElegir;
+      if (faltaElegir) return;
+
+      const texto = "LOYALTY:" + telefono + (elegido ? "|" + elegido : "");
+      if (qr) {
+        qr.clear();
+        qr.makeCode(texto);
+      } else {
+        qr = new QRCode($("qrcode"), { text: texto, width: 140, height: 140 });
+      }
+    }
+
+    document.querySelectorAll("#premios button").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        elegido = boton.dataset.premio;
+        pintar();
+      });
+    });
+
+    function pintar() {
+      $("clientName").textContent = cliente.nombre;
+      $("clientPhone").textContent = telefono || "Sin número";
+      $("stampsGrid").innerHTML = "";
+
+      for (let i = 1; i <= TOTAL; i++) {
+        const sello = document.createElement("div");
+        const ultimo = i === TOTAL;
+        const activo = i <= cliente.sellos;
+        sello.className = "stamp" + (ultimo ? " premio" : "") + (activo ? " active" : "");
+        sello.textContent = ultimo ? "🎁" : activo ? "✓" : i;
+        $("stampsGrid").appendChild(sello);
+      }
+
+      const faltan = TOTAL - cliente.sellos;
+      $("progressCount").textContent = cliente.sellos + " / " + TOTAL;
+      $("progressBar").style.width = Math.min((cliente.sellos / TOTAL) * 100, 100) + "%";
+      $("progressText").textContent =
+        faltan <= 0 ? "¡Premio desbloqueado! 🎉" :
+        faltan === 1 ? "¡Solo te falta 1 sello!" :
+        "Te faltan " + faltan + " sellos para tu premio";
+
+      if (faltan > 0) elegido = "";
+
+      $("qrInstruccion").textContent =
+        faltan > 0 ? "Muestra este QR en caja para sumar tu sello" :
+        elegido ? "Escanea este QR en caja para canjear tu premio 🎁" :
+        "Elige un premio para ver tu QR de canje";
+
+      $("premios").hidden = faltan > 0;
+
+      document.querySelectorAll("#premios button").forEach((b) => {
+        b.setAttribute("aria-pressed", String(b.dataset.premio === elegido));
+      });
+
+      dibujarQR();
+    }
+
+    async function cargar() {
+      if (!telefono) {
+        pintar();
+        $("qrcode").textContent = "Sin número en el enlace";
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("clientes")
+        .select("nombre, sellos")
+        .eq("telefono", telefono)
+        .maybeSingle();
+
+      if (error || !data) {
+        $("clientName").textContent = "No encontramos tu registro";
+        $("estadoTexto").textContent = error ? error.message : "";
+        return;
+      }
+
+      cliente.nombre = data.nombre;
+      cliente.sellos = data.sellos || 0;
+      pintar();
+
+      supabase
+        .channel("cambios-tarjeta")
+        .on("postgres_changes",
+          { event: "UPDATE", schema: "public", table: "clientes", filter: "telefono=eq." + telefono },
+          (payload) => {
+            const nuevos = payload.new.sellos || 0;
+            $("estadoTexto").textContent = nuevos > cliente.sellos
+              ? "¡Sello agregado! ✨"
+              : nuevos === 0 ? "¡Premio canjeado! 🎁" : "";
+            cliente.sellos = nuevos;
+            pintar();
+            setTimeout(() => { $("estadoTexto").textContent = ""; }, 4000);
+          }
+        )
+        .subscribe();
+    }
+
+    cargar();
+  </script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registro de Clientes</title>
+ 
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 420px;
+      margin: 40px auto;
+      padding: 20px;
+      background-color: #121212;
+      color: #f5f5f5;
+    }
+    .campo {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    input[type="text"],
+    input[type="tel"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #1e1e1e;
+      color: #fff;
+      box-sizing: border-box;
+    }
+    .privacidad {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      background-color: #3ecf8e;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    #mensaje {
+      margin-top: 14px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Registro de Cliente</h2>
+
+  <form id="form-cliente">
+    <div class="campo">
+      <label for="nombre">Nombre</label>
+      <input type="text" id="nombre" name="nombre" required placeholder="Ej. Juan Pérez" />
+    </div>
+
+    <div class="campo">
+      <label for="telefono">Teléfono</label>
+      <input type="tel" id="telefono" name="telefono" required
+             inputmode="numeric" pattern="[0-9]{10}" maxlength="10"
+             placeholder="Ej. 5512345678" />
+    </div>
+
+    <div class="privacidad">
+      <input type="checkbox" id="privacidad" required />
+      <label for="privacidad" style="margin: 0; font-weight: normal;">
+        Acepto el aviso de privacidad
+      </label>
+    </div>
+
+    <button type="submit" id="btn-guardar">Continuar</button>
+  </form>
+
+  <p id="mensaje"></p>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_URL = "https://nlrlikdpaswhgpmrbxmg.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_NUjv0emsnigEle-QD4EzXA_Hq5Lk91r";
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    const form = document.getElementById("form-cliente");
+    const mensaje = document.getElementById("mensaje");
+    const btn = document.getElementById("btn-guardar");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      mensaje.style.color = "#f5f5f5";
+      mensaje.textContent = "Verificando...";
+      btn.disabled = true;
+
+      const nombre = document.getElementById("nombre").value.trim();
+      const telefono = document.getElementById("telefono").value.replace(/\D/g, "");
+
+      const { data: clienteExistente, error: errorBusqueda } = await supabase
+        .from("clientes")
+        .select("nombre")
+        .eq("telefono", telefono)
+        .maybeSingle();
+
+      if (errorBusqueda) {
+        mensaje.style.color = "#ff6b6b";
+        mensaje.textContent = "Error al verificar: " + errorBusqueda.message;
+        btn.disabled = false;
+        return;
+      }
+
+      if (clienteExistente) {
+        const nombreGuardado = clienteExistente.nombre.trim().toLowerCase();
+        const nombreIngresado = nombre.toLowerCase();
+
+        if (nombreGuardado === nombreIngresado) {
+          mensaje.style.color = "#3ecf8e";
+          mensaje.textContent = "¡Bienvenido de nuevo! Abriendo tu tarjeta...";
+          window.location.href = `tarjeta.html?tel=${telefono}`;
+        } else {
+          mensaje.style.color = "#ff6b6b";
+          mensaje.textContent = "Ese nombre no está registrado con este número.";
+          btn.disabled = false;
+        }
+        return;
+      }
+
+      const { error: errorInsert } = await supabase
+        .from("clientes")
+        .insert([{ nombre: nombre, telefono: telefono }]);
+
+      if (errorInsert) {
+        mensaje.style.color = "#ff6b6b";
+        mensaje.textContent = "Error al guardar: " + errorInsert.message;
+        btn.disabled = false;
+      } else {
+        mensaje.style.color = "#3ecf8e";
+        mensaje.textContent = "¡Registro exitoso! Abriendo tu tarjeta...";
+        window.location.href = `tarjeta.html?tel=${telefono}`;
+      }
+    });
+  </script>
+</body>
+</html>
