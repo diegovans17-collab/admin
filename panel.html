@@ -171,9 +171,11 @@
         return;
       }
 
-      const telefono = textoQR.replace("LOYALTY:", "").trim();
+     const [telefono, opcion] = textoQR.replace("LOYALTY:", "").trim().split("|");
+     const PREMIOS = { "1": "Tacos dorados", "2": "2 tacos de longaniza o campechanos", "3": "Flautas de queso" };
+     const premio = PREMIOS[opcion] || "su premio";
       mostrar("", "Verificando cliente...", telefono);
-
+      mostrar("premio", "🎁 ¡PREMIO CANJEADO!", `Entrega a ${cliente.nombre}: ${premio}. Tarjeta reiniciada (0/${TOTAL_SELLOS}).`, 0);
       const { data: cliente, error } = await supabase
         .from("clientes")
         .select("nombre, sellos")
